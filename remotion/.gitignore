@@ -1,0 +1,9 @@
+out/
+*.mp4
+!public/
+!public/**/*.mp4
+node_modules/
+dist/
+.DS_Store
+*.log
+.remotion/
