@@ -6,6 +6,7 @@
 export { VideoWithMotionGraphics } from "./VideoWithMotionGraphics";
 export { VideoUploadPlayer } from "./VideoUploadPlayer";
 export { EarAnatomyMotion } from "./EarAnatomyMotion";
+export { KurdistanPride } from "./KurdistanPride";
 export { SceneZoom } from "./components/SceneZoom";
 export { OverlayText } from "./components/OverlayText";
 export { LowerThird } from "./components/LowerThird";

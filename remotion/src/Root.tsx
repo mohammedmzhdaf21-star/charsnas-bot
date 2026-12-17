@@ -2,6 +2,7 @@ import React from "react";
 import { Composition, Folder } from "remotion";
 import { VideoWithMotionGraphics } from "./VideoWithMotionGraphics";
 import { EarAnatomyMotion } from "./EarAnatomyMotion";
+import { KurdistanPride } from "./KurdistanPride";
 import {
   VideoWithMotionGraphicsSchema,
   type VideoWithMotionGraphicsProps,
@@ -79,6 +80,14 @@ export const RemotionRoot: React.FC = () => {
         width={1080}
         height={1920}
         defaultProps={earAnatomyDefaultProps}
+      />
+      <Composition
+        id="KurdistanPride"
+        component={KurdistanPride}
+        durationInFrames={750}
+        fps={30}
+        width={1920}
+        height={1080}
       />
     </Folder>
   );
