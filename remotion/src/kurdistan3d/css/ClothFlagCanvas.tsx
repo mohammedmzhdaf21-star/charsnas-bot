@@ -79,23 +79,25 @@ export const ClothFlagCanvas: React.FC<ClothFlagCanvasProps> = ({
               key={i}
               style={{
                 position: "absolute",
-                left: i * stripW,
+                left: i * stripW - 1,
                 top: wave,
-                width: stripW + 1.5,
+                width: stripW + 3,
                 height: flagH,
                 overflow: "hidden",
-                transform: `skewY(${skew * 0.15}deg)`,
+                transform: `skewY(${skew * 0.08}deg)`,
+                backfaceVisibility: "hidden",
               }}
             >
               <Img
                 src={staticFile(src)}
                 style={{
                   position: "absolute",
-                  left: -i * stripW,
+                  left: -(i * stripW - 1),
                   top: 0,
                   width: flagW,
                   height: flagH,
                   objectFit: "cover",
+                  maxWidth: "none",
                 }}
               />
             </div>
