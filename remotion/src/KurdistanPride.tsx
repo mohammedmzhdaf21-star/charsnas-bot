@@ -145,15 +145,15 @@ export const KurdistanPride: React.FC = () => {
             scaleTo={scene.scaleTo}
             panX={scene.panX}
             panY={scene.panY}
-            /* Illustrated sources already graded — light warmth only */
-            warmth={0.14}
+            /* Pencil sources are grayscale — almost no color grade */
+            warmth={0.05}
             whip={scene.whip}
           />
         </Sequence>
       ))}
 
-      <LightTunnel intensity={tunnelIntensity * 0.55} frame={frame} />
-      <Particles2D frame={frame} count={28} />
+      <LightTunnel intensity={tunnelIntensity * 0.25} frame={frame} />
+      <Particles2D frame={frame} count={18} />
       <SketchPaperOverlay />
     </AbsoluteFill>
   );
