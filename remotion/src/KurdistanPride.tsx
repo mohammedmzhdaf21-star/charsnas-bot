@@ -1,176 +1,235 @@
-import React, { useMemo } from "react";
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import { DepthPlate } from "./kurdistan3d/css/DepthPlate";
+import React from "react";
+import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
+import { VideoMorphLayer } from "./kurdistan3d/css/VideoMorphLayer";
 import { LightTunnel } from "./kurdistan3d/css/LightTunnel";
 import { Particles2D } from "./kurdistan3d/css/Particles2D";
-import { ClothFlagCanvas } from "./kurdistan3d/css/ClothFlagCanvas";
-import {
-  morphWeight,
-  sampleJourney,
-  type Waypoint,
-} from "./kurdistan3d/css/journeyMath";
+import { interpolate } from "remotion";
 
 /**
- * Plate Z positions along the continuous journey (px in CSS 3D space).
- * Camera travels through them — morph weights create organic blends.
+ * Overlap frames for light-leak / morph handoffs (not plain cross-fades alone —
+ * combined with scale push, whip blur, and volumetric sweeps).
  */
-const PLATES = [
-  { src: "kurdistan/01-store.jpg", z: 0, warmth: 0.7 },
-  { src: "kurdistan/02-slemani.png", z: -1400, warmth: 0.6 },
-  { src: "kurdistan/03-erbil.jpg", z: -2800, warmth: 0.62 },
-  { src: "kurdistan/04-duhok.jpg", z: -4000, warmth: 0.58 },
-  { src: "kurdistan/05-halabja.webp", z: -5200, warmth: 0.72 },
-  { src: "kurdistan/06-kirkuk.jpg", z: -6400, warmth: 0.65 },
-  { src: "kurdistan/07-map.webp", z: -7600, warmth: 0.55 },
-] as const;
+const OVERLAP = 22;
 
-const FLAG_Z = -8800;
+type Scene = {
+  from: number;
+  duration: number;
+  src: string;
+  kind: "video" | "image";
+  playbackRate?: number;
+  scaleFrom: number;
+  scaleTo: number;
+  panX: number;
+  panY: number;
+  warmth: number;
+  whip?: number;
+  fadeIn?: number;
+};
 
 /**
- * 25s continuous 3D morph journey — ZERO on-screen text.
+ * 25s continuous video morph journey — ZERO on-screen text.
  *
- * CSS 3D depth plates + volumetric light tunnels + cloth flag canvas.
- * (Three.js path exists under kurdistan3d/ for local WebGL; this CSS path
- * renders reliably in headless Chromium without WebGL.)
+ * Clips (live footage) + still plates for store/map, unified golden grade,
+ * speed-ramped emotional pacing, light-leak morphs, unbroken camera push.
  *
- * Timeline:
- * 0–4s store→Slemani · 4–8s Slemani→Hawler · 8–11s Hawler→Duhok
- * 11–14s Duhok→Halabja · 14–17s Halabja→Kirkuk · 17–20s Kirkuk→Map
- * 20–25s Map→Flag climax
+ * 0–4s  Store → Slemani
+ * 4–8s  Slemani → Hawler
+ * 8–11s Hawler → Duhok
+ * 11–14s Duhok → Halabja
+ * 14–17s Halabja → Kirkuk
+ * 17–20s Kirkuk → Map
+ * 20–25s Map → Flag climax
  */
+const SCENES: Scene[] = [
+  {
+    from: 0,
+    duration: 120 + OVERLAP,
+    src: "kurdistan/01-store.jpg",
+    kind: "image",
+    scaleFrom: 1.02,
+    scaleTo: 1.22,
+    panX: 18,
+    panY: 10,
+    warmth: 0.72,
+    whip: 0.8,
+    fadeIn: 8,
+  },
+  {
+    from: 120,
+    duration: 120 + OVERLAP,
+    src: "kurdistan/video/02-slemani.mp4",
+    kind: "video",
+    playbackRate: 0.95,
+    scaleFrom: 1.06,
+    scaleTo: 1.16,
+    panX: -24,
+    panY: -16,
+    warmth: 0.62,
+    whip: 0.9,
+  },
+  {
+    from: 240,
+    duration: 90 + OVERLAP,
+    src: "kurdistan/video/03-erbil.mp4",
+    kind: "video",
+    playbackRate: 1.05,
+    scaleFrom: 1.05,
+    scaleTo: 1.2,
+    panX: 30,
+    panY: -8,
+    warmth: 0.6,
+    whip: 1,
+  },
+  {
+    from: 330,
+    duration: 90 + OVERLAP,
+    src: "kurdistan/video/04-duhok.mp4",
+    kind: "video",
+    playbackRate: 0.9,
+    scaleFrom: 1.04,
+    scaleTo: 1.15,
+    panX: -20,
+    panY: -28,
+    warmth: 0.58,
+    whip: 0.7,
+  },
+  {
+    from: 420,
+    duration: 90 + OVERLAP,
+    src: "kurdistan/video/05-halabja.mp4",
+    kind: "video",
+    playbackRate: 0.72,
+    scaleFrom: 1.03,
+    scaleTo: 1.12,
+    panX: 12,
+    panY: -10,
+    warmth: 0.75,
+    whip: 0.45,
+  },
+  {
+    from: 510,
+    duration: 90 + OVERLAP,
+    src: "kurdistan/video/06-kirkuk.mp4",
+    kind: "video",
+    playbackRate: 0.82,
+    scaleFrom: 1.05,
+    scaleTo: 1.14,
+    panX: -18,
+    panY: 8,
+    warmth: 0.68,
+    whip: 0.6,
+  },
+  {
+    from: 600,
+    duration: 90 + OVERLAP,
+    src: "kurdistan/07-map.webp",
+    kind: "image",
+    scaleFrom: 1.0,
+    scaleTo: 1.28,
+    panX: 0,
+    panY: -40,
+    warmth: 0.55,
+    whip: 0.85,
+  },
+];
+
 export const KurdistanPride: React.FC = () => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
 
-  const waypoints = useMemo<Waypoint[]>(
-    () => [
-      { frame: 0, z: 900, x: 0, y: 0, rotY: 0, rotX: 0, scale: 1 },
-      // Push through store into Slemani
-      { frame: 120, z: -700, x: 40, y: -20, rotY: -2, rotX: 1, scale: 1.02 },
-      // Slemani aerial arc → Hawler
-      { frame: 240, z: -2100, x: -60, y: -80, rotY: 3, rotX: -2, scale: 1.04 },
-      // Hawler → Duhok
-      { frame: 330, z: -3400, x: 50, y: -50, rotY: -2.5, rotX: 1.5, scale: 1.03 },
-      // Duhok → Halabja
-      { frame: 420, z: -4600, x: -30, y: -30, rotY: 1.5, rotX: 0.5, scale: 1.02 },
-      // Halabja → Kirkuk
-      { frame: 510, z: -5800, x: 45, y: -40, rotY: -1.8, rotX: 1, scale: 1.03 },
-      // Kirkuk → Map elevate
-      { frame: 600, z: -7000, x: 0, y: -120, rotY: 0, rotX: -4, scale: 1.05 },
-      // Map → Flag
-      { frame: 680, z: -8200, x: -40, y: -20, rotY: 2, rotX: 0, scale: 1.02 },
-      // Flag hold
-      { frame: 749, z: -8600, x: -20, y: 10, rotY: -1, rotX: 0.5, scale: 1.0 },
-    ],
-    [],
+  // Flag takes over 20–25s with soft morph from map
+  const flagVisibility = interpolate(frame, [600, 640, 690, 749], [0, 0.15, 1, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const mapSuppress = 1 - Math.min(1, flagVisibility * 1.1);
+
+  const tunnelBeats = [120, 240, 330, 420, 510, 600, 660];
+  const tunnelIntensity = Math.max(
+    0,
+    ...tunnelBeats.map((b) => {
+      const d = Math.abs(frame - b);
+      return Math.max(0, 1 - d / 18) * 0.85;
+    }),
   );
 
-  const cam = sampleJourney(frame, waypoints);
-
-  // Tunnel intensity peaks between plates
-  const tunnelIntensity = PLATES.reduce((max, plate, i) => {
-    if (i === PLATES.length - 1) return max;
-    const mid = (plate.z + PLATES[i + 1].z) / 2;
-    const w = morphWeight(cam.z, mid, 700);
-    return Math.max(max, w);
-  }, 0);
-
-  const flagWeight = morphWeight(cam.z, FLAG_Z, 1600);
-  // Once the flag climax takes over, suppress earlier plates so map labels vanish.
-  const plateFade = 1 - Math.min(1, flagWeight * 1.35);
-
   return (
-    <AbsoluteFill style={{ backgroundColor: "#120c06", overflow: "hidden" }}>
-      {/* Flag-era sky bed (reveals under morph) */}
+    <AbsoluteFill style={{ backgroundColor: "#100a05", overflow: "hidden" }}>
+      {/* Sky bed under flag climax */}
       <AbsoluteFill
         style={{
-          opacity: flagWeight,
-          background: `
-            radial-gradient(ellipse 90% 70% at 50% 35%, #3a6d7a 0%, #1a3340 45%, #0c1418 100%)
-          `,
+          opacity: flagVisibility,
+          background:
+            "radial-gradient(ellipse 90% 70% at 50% 35%, #3a6d7a 0%, #1a3340 45%, #0c1418 100%)",
         }}
       />
 
-      {/* 3D world */}
-      <AbsoluteFill
-        style={{
-          perspective: 1400,
-          perspectiveOrigin: "50% 45%",
-          opacity: plateFade,
-        }}
-      >
-        <AbsoluteFill
-          style={{
-            transformStyle: "preserve-3d",
-            transform: `
-              translate3d(${cam.x}px, ${cam.y}px, 0)
-              rotateY(${cam.rotY}deg)
-              rotateX(${cam.rotX}deg)
-              scale(${cam.scale})
-            `,
-          }}
-        >
-          {PLATES.map((plate) => (
-            <DepthPlate
-              key={plate.src}
-              src={plate.src}
-              worldZ={plate.z}
-              cameraZ={cam.z}
-              cameraX={cam.x}
-              cameraY={cam.y}
-              weight={morphWeight(cam.z, plate.z, 1100) * plateFade}
-              frame={frame}
-              warmth={plate.warmth}
+      <AbsoluteFill style={{ opacity: mapSuppress }}>
+        {SCENES.map((scene) => (
+          <Sequence
+            key={`${scene.src}-${scene.from}`}
+            from={scene.from}
+            durationInFrames={scene.duration}
+            name={scene.src}
+          >
+            <VideoMorphLayer
+              src={scene.src}
+              kind={scene.kind}
+              durationInFrames={scene.duration}
+              fadeInFrames={scene.fadeIn ?? OVERLAP}
+              fadeOutFrames={OVERLAP}
+              playbackRate={scene.playbackRate ?? 1}
+              scaleFrom={scene.scaleFrom}
+              scaleTo={scene.scaleTo}
+              panX={scene.panX}
+              panY={scene.panY}
+              warmth={scene.warmth}
+              whip={scene.whip ?? 0}
             />
-          ))}
-        </AbsoluteFill>
+          </Sequence>
+        ))}
       </AbsoluteFill>
 
-      <LightTunnel
-        intensity={Math.min(1, tunnelIntensity * 1.2) * plateFade}
-        frame={frame}
-      />
+      <LightTunnel intensity={tunnelIntensity * mapSuppress} frame={frame} />
 
-      <ClothFlagCanvas
-        src="kurdistan/08-flag.png"
-        frame={frame}
-        visibility={flagWeight}
-      />
+      {/* Live flag footage climax — slow-mo fabric flow */}
+      <Sequence from={620} durationInFrames={130} name="flag-video">
+        <VideoMorphLayer
+          src="kurdistan/video/08-flag.mp4"
+          kind="video"
+          durationInFrames={130}
+          fadeInFrames={28}
+          fadeOutFrames={8}
+          playbackRate={0.62}
+          scaleFrom={1.1}
+          scaleTo={1.16}
+          panX={-8}
+          panY={10}
+          warmth={0.85}
+          whip={0}
+        />
+      </Sequence>
 
-      <Particles2D frame={frame} count={60} />
+      <Particles2D frame={frame} count={55} />
 
-      {/* Global golden-hour + film grain (no text) */}
       <AbsoluteFill
         style={{
           pointerEvents: "none",
           background: `
-            radial-gradient(ellipse 80% 65% at 50% 40%, transparent 40%, rgba(12,6,0,0.35) 100%),
-            linear-gradient(180deg, rgba(255,210,140,0.07) 0%, transparent 28%, rgba(8,4,0,0.2) 100%)
+            radial-gradient(ellipse 80% 65% at 50% 40%, transparent 40%, rgba(12,6,0,0.32) 100%),
+            linear-gradient(180deg, rgba(255,210,140,0.06) 0%, transparent 28%, rgba(8,4,0,0.18) 100%)
           `,
           mixBlendMode: "soft-light",
         }}
       />
+
       <AbsoluteFill
         style={{
           pointerEvents: "none",
-          opacity: 0.07,
+          opacity: 0.065,
           mixBlendMode: "overlay",
           backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
         }}
       />
-
-      {/* Soft bloom */}
-      <AbsoluteFill
-        style={{
-          pointerEvents: "none",
-          opacity: 0.2,
-          background: `radial-gradient(circle at ${50 + cam.x * 0.01}% ${40 + cam.y * 0.01}%, rgba(255,215,140,0.55) 0%, transparent 42%)`,
-          mixBlendMode: "screen",
-        }}
-      />
-
-      {/* Keep width/height referenced for layout stability */}
-      <AbsoluteFill style={{ width, height, pointerEvents: "none" }} />
     </AbsoluteFill>
   );
 };
