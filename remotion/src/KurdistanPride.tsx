@@ -3,6 +3,7 @@ import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
 import { VideoMorphLayer } from "./kurdistan3d/css/VideoMorphLayer";
 import { LightTunnel } from "./kurdistan3d/css/LightTunnel";
 import { Particles2D } from "./kurdistan3d/css/Particles2D";
+import { SketchPaperOverlay } from "./kurdistan3d/css/SketchPaperOverlay";
 
 /**
  * Morph overlap — light-leak / whip handoffs (not plain cuts).
@@ -144,33 +145,16 @@ export const KurdistanPride: React.FC = () => {
             scaleTo={scene.scaleTo}
             panX={scene.panX}
             panY={scene.panY}
-            /* Sources already color-matched — keep grade light for morph continuity */
-            warmth={0.22}
+            /* Illustrated sources already graded — light warmth only */
+            warmth={0.14}
             whip={scene.whip}
           />
         </Sequence>
       ))}
 
-      <LightTunnel intensity={tunnelIntensity} frame={frame} />
-      <Particles2D frame={frame} count={40} />
-
-      <AbsoluteFill
-        style={{
-          pointerEvents: "none",
-          background:
-            "radial-gradient(ellipse 80% 65% at 50% 40%, transparent 45%, rgba(12,6,0,0.22) 100%)",
-          mixBlendMode: "soft-light",
-        }}
-      />
-
-      <AbsoluteFill
-        style={{
-          pointerEvents: "none",
-          opacity: 0.05,
-          mixBlendMode: "overlay",
-          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
-        }}
-      />
+      <LightTunnel intensity={tunnelIntensity * 0.55} frame={frame} />
+      <Particles2D frame={frame} count={28} />
+      <SketchPaperOverlay />
     </AbsoluteFill>
   );
 };
